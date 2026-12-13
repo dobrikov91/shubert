@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.2] - 2026-12-13
 ### Fixed
 - Fader/knob (`OnChange`) commands no longer lag behind the control: while a command runs, only the newest value is kept and intermediate steps are dropped. Previously every MIDI step ran its command one after another, so a quick fader move replayed seconds of outdated values (e.g. volume via `curl`)
 
