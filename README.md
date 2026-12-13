@@ -31,6 +31,8 @@ To cut a new release:
 2. Push a matching git tag: `git tag vX.Y.Z && git push --tags`
 3. The [`cd` workflow](.github/workflows/cd.yml) picks up the tag and, in parallel: builds native binaries for Linux/macOS/Windows and attaches them to a new [GitHub Release](https://github.com/dobrikov91/shubert/releases), and publishes a matching versioned image (`dobrikov91/shubert:X.Y.Z`) to Docker Hub alongside `:latest`
 
+Release notes are generated automatically from the pull requests merged since the previous tag, so give PRs descriptive titles. There is no changelog to update ([CHANGELOG.md](CHANGELOG.md) only covers versions up to 1.4.2).
+
 The git tag only triggers the workflow — it does not itself set the app's version, so step 1 must happen first (and the tag should match `version.txt`).
 
 Docker Hub is only updated by a tagged release — merging to `main` alone does not publish an image (the [`ci` workflow](.github/workflows/ci.yml) only validates that the Dockerfile builds, on every push/PR).
