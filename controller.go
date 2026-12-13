@@ -11,6 +11,7 @@ type Controller struct {
 	Config      *model.Config
 	midiDevices *model.MidiDevices
 	web         *WebServer
+	onChange    Coalescer // runs OnChange (fader/knob) commands, latest value wins
 
 	Port    string
 	Version string
@@ -51,12 +52,7 @@ func (c *Controller) MainLoop(debug bool) {
 				log.Print(err)
 			}
 		} else {
-			output, err := c.handleCommand(e)
-			if err != nil {
-				log.Print(err)
-			} else {
-				log.Print(output)
-			}
+			c.dispatch(e)
 		}
 	}
 }
@@ -86,10 +82,12 @@ func (c *Controller) handleEdit(e model.Event) error {
 	return nil
 }
 
-func (c *Controller) handleCommand(e model.Event) (string, error) {
+// findCommand returns the command for the event (with its value filled in)
+// and highlights it in the web UI.
+func (c *Controller) findCommand(e model.Event) (model.Command, error) {
 	cmd, id, err := c.Config.GetCommandWithId(e)
 	if err != nil {
-		return "", fmt.Errorf("command not found %v", err)
+		return model.Command{}, fmt.Errorf("command not found %v", err)
 	}
 	cmd.Event.Value = e.Value
 
@@ -98,5 +96,51 @@ func (c *Controller) handleCommand(e model.Event) (string, error) {
 		c.web.broadcast <- model.Commands{HighlightId: id + 1, Commands: []model.Command{}}
 	}
 
+	return cmd, nil
+}
+
+// handleCommand runs the command for the event and waits for its result.
+func (c *Controller) handleCommand(e model.Event) (string, error) {
+	cmd, err := c.findCommand(e)
+	if err != nil {
+		return "", err
+	}
 	return model.RunCommand(cmd)
+}
+
+// dispatch runs the command for an incoming event.
+//
+// OnChange commands (faders, knobs) go through the coalescer: they don't block
+// the event loop, and while one runs only the newest value is kept. A fast
+// fader move therefore applies the final position right away instead of
+// replaying every intermediate step. Press/release commands run in order, as
+// before.
+func (c *Controller) dispatch(e model.Event) {
+	cmd, err := c.findCommand(e)
+	if err != nil {
+		log.Print(err)
+		return
+	}
+
+	if cmd.Trigger == "OnChange" {
+		c.onChange.Submit(eventKey(cmd.Event), func() {
+			logResult(model.RunCommand(cmd))
+		})
+		return
+	}
+
+	logResult(model.RunCommand(cmd))
+}
+
+// eventKey identifies a control independently of its current value.
+func eventKey(e model.Event) string {
+	return fmt.Sprintf("%s/%d/%d", e.Device, e.Channel, e.Key)
+}
+
+func logResult(output string, err error) {
+	if err != nil {
+		log.Print(err)
+	} else {
+		log.Print(output)
+	}
 }
